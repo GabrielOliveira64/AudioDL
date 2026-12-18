@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descompactar projeto
+        run: |
+          if [ -f AudioDL.zip ]; then unzip -oq AudioDL.zip; fi
+          if [ -d AudioDL ]; then echo "PROJ=AudioDL" >> $GITHUB_ENV; else echo "PROJ=." >> $GITHUB_ENV; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Compilar APK
+        run: gradle assembleDebug --no-daemon
+        working-directory: ${{ env.PROJ }}
+
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk AudioDL.apk
+        working-directory: ${{ env.PROJ }}
+
+      - name: Publicar Release com o APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: AudioDL v${{ github.run_number }}
+          files: ${{ env.PROJ }}/AudioDL.apk
